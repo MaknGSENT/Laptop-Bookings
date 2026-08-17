@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laptop Booking — Resource System</title>
+<style>
+  :root{
+    --ink:#1c2431;
+    --paper:#f6f5f1;
+    --panel:#ffffff;
+    --line:#e2e0d8;
+    --accent:#2f6f5e;
+    --accent-dark:#204d41;
+    --warn:#b5541a;
+    --danger:#a3312a;
+    --muted:#6b7280;
+    --slot-free:#e7f2ee;
+    --slot-tight:#fbeadb;
+    --slot-full:#f6e4e2;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:var(--sans);
+    background:var(--paper);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:960px;margin:0 auto;padding:28px 20px 60px;}
+
+  header.top{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:14px; margin-bottom:22px; flex-wrap:wrap; gap:10px;
+  }
+  .brand{display:flex; align-items:baseline; gap:10px;}
+  .brand .mark{
+    font-family:var(--mono); font-weight:700; font-size:13px;
+    background:var(--ink); color:var(--paper); padding:3px 7px; border-radius:3px;
+    letter-spacing:0.06em;
+  }
+  .brand h1{font-size:20px; margin:0; font-weight:700; letter-spacing:-0.01em;}
+  .pool-stat{font-family:var(--mono); font-size:13px; color:var(--muted); text-align:right;}
+  .pool-stat b{color:var(--ink); font-size:16px;}
+
+  nav.tabs{display:flex; gap:6px; margin-bottom:20px;}
+  nav.tabs button{
+    font-family:var(--sans); font-size:13px; font-weight:600;
+    padding:8px 14px; border-radius:20px; border:1px solid var(--line);
+    background:var(--panel); color:var(--muted); cursor:pointer;
+  }
+  nav.tabs button.active{background:var(--ink); color:var(--paper); border-color:var(--ink);}
+
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:20px; margin-bottom:16px;
+  }
+  .panel h2{margin:0 0 4px; font-size:16px;}
+  .panel .sub{color:var(--muted); font-size:13px; margin-bottom:16px;}
+
+  .controls{display:flex; gap:12px; flex-wrap:wrap; margin-bottom:18px;}
+  .field{display:flex; flex-direction:column; gap:5px;}
+  .field label{font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); font-weight:600;}
+  .field input, .field select{
+    font-family:var(--sans); font-size:14px; padding:8px 10px;
+    border:1px solid var(--line); border-radius:6px; background:var(--paper);
+  }
+
+  .slot-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:10px;}
+  .slot{
+    border:1px solid var(--line); border-radius:8px; padding:12px;
+    background:var(--slot-free); cursor:pointer; transition:transform .1s;
+  }
+  .slot:hover{transform:translateY(-1px);}
+  .slot.tight{background:var(--slot-tight);}
+  .slot.full{background:var(--slot-full); cursor:not-allowed; opacity:0.85;}
+  .slot.selected{outline:2px solid var(--accent); outline-offset:-2px;}
+  .slot .period{font-weight:700; font-size:13px;}
+  .slot .avail{font-family:var(--mono); font-size:12px; margin-top:6px; color:var(--muted);}
+  .slot .flag{
+    display:inline-block; margin-top:6px; font-size:10px; font-weight:700;
+    text-transform:uppercase; letter-spacing:0.04em; padding:2px 6px; border-radius:4px;
+  }
+  .flag.tight{background:var(--warn); color:#fff;}
+  .flag.full{background:var(--danger); color:#fff;}
+
+  .booking-form{display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-top:16px; padding-top:16px; border-top:1px dashed var(--line);}
+  button.primary{
+    background:var(--accent); color:#fff; border:none; padding:10px 18px;
+    border-radius:6px; font-weight:600; font-size:14px; cursor:pointer;
+  }
+  button.primary:hover{background:var(--accent-dark);}
+  button.primary:disabled{background:#c7c7c7; cursor:not-allowed;}
+  button.ghost{
+    background:transparent; border:1px solid var(--line); padding:6px 12px;
+    border-radius:6px; font-size:12px; cursor:pointer; color:var(--muted);
+  }
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); padding:8px 6px; border-bottom:1px solid var(--line);}
+  td{padding:9px 6px; border-bottom:1px solid var(--line);}
+  tr:last-child td{border-bottom:none;}
+  .badge{font-family:var(--mono); font-size:11px; padding:2px 7px; border-radius:10px; background:var(--slot-free); color:var(--accent-dark); font-weight:600;}
+
+  .empty{color:var(--muted); font-size:13px; padding:20px 0; text-align:center;}
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:var(--ink); color:var(--paper); padding:10px 18px; border-radius:8px;
+    font-size:13px; opacity:0; pointer-events:none; transition:opacity .25s;
+  }
+  .toast.show{opacity:1;}
+  .insight{
+    display:flex; gap:8px; align-items:flex-start; font-size:13px; padding:12px 14px;
+    background:var(--slot-tight); border-radius:8px; margin-top:14px; color:#5a3a12;
+  }
+  .insight b{color:var(--warn);}
+  .footnote{font-size:11px; color:var(--muted); margin-top:20px; line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <span class="mark">SYS</span>
+      <h1>Laptop Booking</h1>
+    </div>
+    <div class="pool-stat">Pool size <b id="poolSizeLabel">200</b> units</div>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="book" class="active">Book a laptop</button>
+    <button data-tab="mine">My bookings</button>
+    <button data-tab="admin">Admin view</button>
+  </nav>
+
+  <!-- BOOK TAB -->
+  <section id="tab-book" class="panel">
+    <h2>Check availability &amp; book</h2>
+    <div class="sub">Select a date and see live availability across all periods.</div>
+
+    <div class="controls">
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="dateInput">
+      </div>
+      <div class="field">
+        <label>Booking name</label>
+        <input type="text" id="nameInput" placeholder="e.g. Ms. Ahmed — Yr 10 Science">
+      </div>
+      <div class="field">
+        <label>Laptops needed</label>
+        <input type="number" id="qtyInput" min="1" max="200" value="1">
+      </div>
+    </div>
+
+    <div class="slot-grid" id="slotGrid"></div>
+
+    <div class="booking-form">
+      <div class="field">
+        <label>Selected period</label>
+        <input type="text" id="selectedPeriodLabel" value="None" disabled style="width:140px;">
+      </div>
+      <button class="primary" id="confirmBtn" disabled>Confirm booking</button>
+      <span id="formHint" style="font-size:12px; color:var(--muted);"></span>
+    </div>
+
+    <div class="insight" id="insightBox" style="display:none;"></div>
+  </section>
+
+  <!-- MINE TAB -->
+  <section id="tab-mine" class="panel" style="display:none;">
+    <h2>My bookings</h2>
+    <div class="sub">Bookings made under the name you entered above.</div>
+    <table>
+      <thead><tr><th>Date</th><th>Period</th><th>Name</th><th>Qty</th><th></th></tr></thead>
+      <tbody id="mineTable"></tbody>
+    </table>
+    <div class="empty" id="mineEmpty" style="display:none;">No bookings yet — make one on the Book tab.</div>
+  </section>
+
+  <!-- ADMIN TAB -->
+  <section id="tab-admin" class="panel" style="display:none;">
+    <h2>Admin view — all bookings</h2>
+    <div class="sub">Full log across all users. Flags highlight periods running at or near capacity.</div>
+    <table>
+      <thead><tr><th>Date</th><th>Period</th><th>Booked by</th><th>Qty</th><th>Status</th><th></th></tr></thead>
+      <tbody id="adminTable"></tbody>
+    </table>
+    <div class="empty" id="adminEmpty" style="display:none;">No bookings logged yet.</div>
+    <div class="footnote">This is a demo build: bookings are stored centrally and shared across everyone viewing this page. Reset clears all data for everyone.</div>
+    <button class="ghost" id="resetBtn" style="margin-top:10px;">Reset all data</button>
+  </section>
+
+  <div class="footnote">
+    Prototype for the Enterprise Computing project — School Equipment Booking System (laptops). Availability is checked in real time against the 200-unit pool and flags conflicts automatically before a booking is confirmed.
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const POOL_SIZE = 200;
+const PERIODS = ["Period 1","Period 2","Period 3","Period 4","Period 5","Period 6"];
+const STORAGE_KEY = "laptop_bookings_v1";
+
+let bookings = []; // {id, date, period, name, qty}
+let selectedPeriod = null;
+
+const $ = (sel) => document.querySelector(sel);
+const todayStr = () => new Date().toISOString().slice(0,10);
+
+async function loadBookings(){
+  try{
+    const res = await window.storage.get(STORAGE_KEY, true);
+    bookings = res ? JSON.parse(res.value) : [];
+  }catch(e){
+    bookings = [];
+  }
+}
+async function saveBookings(){
+  try{
+    await window.storage.set(STORAGE_KEY, JSON.stringify(bookings), true);
+  }catch(e){
+    console.error("Storage error", e);
+  }
+}
+
+function showToast(msg){
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 2200);
+}
+
+function bookedQtyFor(date, period){
+  return bookings
+    .filter(b => b.date === date && b.period === period)
+    .reduce((sum,b) => sum + b.qty, 0);
+}
+
+function renderSlots(){
+  const date = $("#dateInput").value || todayStr();
+  const grid = $("#slotGrid");
+  grid.innerHTML = "";
+
+  PERIODS.forEach(period => {
+    const used = bookedQtyFor(date, period);
+    const remaining = POOL_SIZE - used;
+    const pctUsed = used / POOL_SIZE;
+
+    const div = document.createElement("div");
+    let cls = "slot";
+    let flagHtml = "";
+    if(remaining <= 0){
+      cls += " full";
+      flagHtml = '<span class="flag full">Fully booked</span>';
+    } else if(pctUsed >= 0.85){
+      cls += " tight";
+      flagHtml = '<span class="flag tight">Running low</span>';
+    }
+    if(period === selectedPeriod) cls += " selected";
+    div.className = cls;
+    div.innerHTML = `
+      <div class="period">${period}</div>
+      <div class="avail">${remaining} of ${POOL_SIZE} free</div>
+      ${flagHtml}
+    `;
+    if(remaining > 0){
+      div.addEventListener("click", () => {
+        selectedPeriod = period;
+        renderSlots();
+        $("#selectedPeriodLabel").value = period;
+        updateConfirmState();
+      });
+    }
+    grid.appendChild(div);
+  });
+
+  renderInsight(date);
+}
+
+function renderInsight(date){
+  const box = $("#insightBox");
+  const busiest = PERIODS.map(p => ({p, used: bookedQtyFor(date,p)}))
+    .sort((a,b)=>b.used-a.used)[0];
+  if(busiest && busiest.used / POOL_SIZE >= 0.85){
+    box.style.display = "flex";
+    box.innerHTML = `<span>⚠</span><span><b>${busiest.p}</b> is at ${Math.round(busiest.used/POOL_SIZE*100)}% capacity on this date — consider booking an earlier or later period, or notify IT to check spare stock.</span>`;
+  } else {
+    box.style.display = "none";
+  }
+}
+
+function updateConfirmState(){
+  const qty = parseInt($("#qtyInput").value || "0", 10);
+  const name = $("#nameInput").value.trim();
+  const date = $("#dateInput").value;
+  const btn = $("#confirmBtn");
+  const hint = $("#formHint");
+
+  if(!selectedPeriod){ btn.disabled = true; hint.textContent = "Select a period above."; return; }
+  if(!name){ btn.disabled = true; hint.textContent = "Enter a booking name."; return; }
+  if(!date){ btn.disabled = true; hint.textContent = "Choose a date."; return; }
+  if(!qty || qty < 1){ btn.disabled = true; hint.textContent = "Enter how many laptops you need."; return; }
+
+  const remaining = POOL_SIZE - bookedQtyFor(date, selectedPeriod);
+  if(qty > remaining){
+    btn.disabled = true;
+    hint.textContent = `Only ${remaining} available in ${selectedPeriod} — reduce quantity or pick another period.`;
+    return;
+  }
+  btn.disabled = false;
+  hint.textContent = `${remaining} available — ready to confirm.`;
+}
+
+async function confirmBooking(){
+  const date = $("#dateInput").value;
+  const name = $("#nameInput").value.trim();
+  const qty = parseInt($("#qtyInput").value, 10);
+  const remaining = POOL_SIZE - bookedQtyFor(date, selectedPeriod);
+
+  if(qty > remaining){
+    showToast("Booking failed — not enough laptops left in that period.");
+    updateConfirmState();
+    return;
+  }
+
+  bookings.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    date, period: selectedPeriod, name, qty
+  });
+  await saveBookings();
+  showToast(`Booked ${qty} laptop(s) for ${selectedPeriod} on ${date}.`);
+  selectedPeriod = null;
+  $("#selectedPeriodLabel").value = "None";
+  renderSlots();
+  updateConfirmState();
+  renderMine();
+  renderAdmin();
+}
+
+async function deleteBooking(id){
+  bookings = bookings.filter(b => b.id !== id);
+  await saveBookings();
+  renderSlots();
+  renderMine();
+  renderAdmin();
+  showToast("Booking cancelled.");
+}
+
+function renderMine(){
+  const name = $("#nameInput").value.trim();
+  const tbody = $("#mineTable");
+  const empty = $("#mineEmpty");
+  const mine = bookings.filter(b => name && b.name === name);
+  tbody.innerHTML = "";
+  if(mine.length === 0){
+    empty.style.display = "block";
+    return;
+  }
+  empty.style.display = "none";
+  mine.sort((a,b)=> a.date.localeCompare(b.date)).forEach(b => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${b.date}</td>
+      <td>${b.period}</td>
+      <td>${b.name}</td>
+      <td>${b.qty}</td>
+      <td><button class="ghost" data-id="${b.id}">Cancel</button></td>
+    `;
+    tr.querySelector("button").addEventListener("click", () => deleteBooking(b.id));
+    tbody.appendChild(tr);
+  });
+}
+
+function renderAdmin(){
+  const tbody = $("#adminTable");
+  const empty = $("#adminEmpty");
+  tbody.innerHTML = "";
+  if(bookings.length === 0){
+    empty.style.display = "block";
+    return;
+  }
+  empty.style.display = "none";
+  const sorted = [...bookings].sort((a,b)=> a.date.localeCompare(b.date) || a.period.localeCompare(b.period));
+  sorted.forEach(b => {
+    const used = bookedQtyFor(b.date, b.period);
+    const pct = used / POOL_SIZE;
+    let status = `<span class="badge">Normal</span>`;
+    if(pct >= 1) status = `<span class="badge" style="background:#f6e4e2;color:#a3312a;">Full</span>`;
+    else if(pct >= 0.85) status = `<span class="badge" style="background:#fbeadb;color:#b5541a;">Tight</span>`;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${b.date}</td>
+      <td>${b.period}</td>
+      <td>${b.name}</td>
+      <td>${b.qty}</td>
+      <td>${status}</td>
+      <td><button class="ghost" data-id="${b.id}">Cancel</button></td>
+    `;
+    tr.querySelector("button").addEventListener("click", () => deleteBooking(b.id));
+    tbody.appendChild(tr);
+  });
+}
+
+function setupTabs(){
+  document.querySelectorAll("nav.tabs button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.remove("active"));
+      btn.classList.add("active");
+      ["book","mine","admin"].forEach(t => {
+        $("#tab-"+t).style.display = (t === btn.dataset.tab) ? "block" : "none";
+      });
+      if(btn.dataset.tab === "mine") renderMine();
+      if(btn.dataset.tab === "admin") renderAdmin();
+    });
+  });
+}
+
+async function init(){
+  $("#dateInput").value = todayStr();
+  $("#poolSizeLabel").textContent = POOL_SIZE;
+  setupTabs();
+  await loadBookings();
+  renderSlots();
+  updateConfirmState();
+  renderMine();
+  renderAdmin();
+
+  $("#dateInput").addEventListener("change", () => { selectedPeriod=null; $("#selectedPeriodLabel").value="None"; renderSlots(); updateConfirmState(); });
+  $("#nameInput").addEventListener("input", () => { updateConfirmState(); });
+  $("#qtyInput").addEventListener("input", () => { updateConfirmState(); });
+  $("#confirmBtn").addEventListener("click", confirmBooking);
+  $("#resetBtn").addEventListener("click", async () => {
+    if(confirm("Clear all bookings for everyone? This can't be undone.")){
+      bookings = [];
+      await saveBookings();
+      renderSlots(); renderMine(); renderAdmin();
+      showToast("All data cleared.");
+    }
+  });
+}
+init();
+</script>
+</body>
+</html>
